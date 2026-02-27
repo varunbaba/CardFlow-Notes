@@ -1,3 +1,15 @@
+export interface User {
+  id: string;
+  name: string;
+  role: 'admin' | 'user';
+  color: string; // Tailwind color class for avatar
+}
+
+export interface Settings {
+  enableGlobalUnlock: boolean;
+  enableListUnlock: boolean;
+}
+
 export interface Card {
   id: string;
   title: string;
@@ -6,6 +18,8 @@ export interface Card {
   color: string; // Hex or Tailwind class reference
   createdAt: number;
   dueDate?: number;
+  pin?: string; // 4 digit pin for security
+  ownerId?: string; // ID of the user who created it
 }
 
 export interface Column {
@@ -18,6 +32,8 @@ export interface BoardData {
   cards: Record<string, Card>;
   columns: Record<string, Column>;
   columnOrder: string[];
+  users: User[];
+  settings: Settings;
 }
 
 export type Theme = 'light' | 'dark';

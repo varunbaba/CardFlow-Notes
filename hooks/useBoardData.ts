@@ -1,17 +1,51 @@
 import { useState, useEffect, useCallback } from 'react';
 import { v4 as uuidv4 } from 'uuid';
-import { BoardData, Card, Column } from '../types';
+import { BoardData, Card, Column, User, Settings } from '../types';
 import { INITIAL_DATA } from '../constants';
 
 export const useBoardData = () => {
   const [data, setData] = useState<BoardData>(() => {
     const saved = localStorage.getItem('cardflow-data');
-    return saved ? JSON.parse(saved) : INITIAL_DATA;
+    if (saved) {
+        const parsed = JSON.parse(saved);
+        // Migration for old data
+        if (!parsed.users) parsed.users = INITIAL_DATA.users;
+        if (!parsed.settings) parsed.settings = INITIAL_DATA.settings;
+        return parsed;
+    }
+    return INITIAL_DATA;
   });
 
   useEffect(() => {
     localStorage.setItem('cardflow-data', JSON.stringify(data));
   }, [data]);
+
+  const updateSettings = useCallback((newSettings: Partial<Settings>) => {
+    setData(prev => ({
+        ...prev,
+        settings: { ...prev.settings, ...newSettings }
+    }));
+  }, []);
+
+  const addUser = useCallback((name: string, role: 'admin' | 'user') => {
+      const newUser: User = {
+          id: `user-${uuidv4()}`,
+          name,
+          role,
+          color: `bg-${['blue', 'green', 'purple', 'orange', 'pink'][Math.floor(Math.random()*5)]}-500`
+      };
+      setData(prev => ({
+          ...prev,
+          users: [...prev.users, newUser]
+      }));
+  }, []);
+
+  const deleteUser = useCallback((userId: string) => {
+      setData(prev => ({
+          ...prev,
+          users: prev.users.filter(u => u.id !== userId)
+      }));
+  }, []);
 
   const addColumn = useCallback((title: string) => {
     const newId = `col-${uuidv4()}`;
@@ -53,7 +87,7 @@ export const useBoardData = () => {
     }));
   }, []);
 
-  const addCard = useCallback((columnId: string, card?: Partial<Card>) => {
+  const addCard = useCallback((columnId: string, ownerId: string, card?: Partial<Card>) => {
     const newId = `card-${uuidv4()}`;
     const newCard: Card = {
       id: newId,
@@ -62,6 +96,7 @@ export const useBoardData = () => {
       columnId,
       color: 'bg-white dark:bg-gray-800',
       createdAt: Date.now(),
+      ownerId,
       ...card,
     };
 
@@ -121,63 +156,65 @@ export const useBoardData = () => {
       return;
     }
 
-    // Moving Columns
-    if (type === 'column') {
-      const newColumnOrder = Array.from(data.columnOrder);
-      newColumnOrder.splice(source.index, 1);
-      newColumnOrder.splice(destination.index, 0, draggableId);
+    setData((prev) => {
+        // Moving Columns
+        if (type === 'column') {
+          const newColumnOrder = Array.from(prev.columnOrder);
+          newColumnOrder.splice(source.index, 1);
+          newColumnOrder.splice(destination.index, 0, draggableId);
 
-      setData((prev) => ({
-        ...prev,
-        columnOrder: newColumnOrder,
-      }));
-      return;
-    }
+          return {
+            ...prev,
+            columnOrder: newColumnOrder,
+          };
+        }
 
-    // Moving Cards
-    const startCol = data.columns[source.droppableId];
-    const finishCol = data.columns[destination.droppableId];
+        // Moving Cards
+        const startCol = prev.columns[source.droppableId];
+        const finishCol = prev.columns[destination.droppableId];
 
-    // Moving within same column
-    if (startCol === finishCol) {
-      const newCardIds = Array.from(startCol.cardIds);
-      newCardIds.splice(source.index, 1);
-      newCardIds.splice(destination.index, 0, draggableId);
+        if (!startCol || !finishCol) return prev;
 
-      const newColumn = { ...startCol, cardIds: newCardIds };
+        // Moving within same column
+        if (startCol === finishCol) {
+          const newCardIds = Array.from(startCol.cardIds);
+          newCardIds.splice(source.index, 1);
+          newCardIds.splice(destination.index, 0, draggableId);
 
-      setData((prev) => ({
-        ...prev,
-        columns: { ...prev.columns, [newColumn.id]: newColumn },
-      }));
-      return;
-    }
+          const newColumn = { ...startCol, cardIds: newCardIds };
 
-    // Moving from one column to another
-    const startCardIds = Array.from(startCol.cardIds);
-    startCardIds.splice(source.index, 1);
-    const newStart = { ...startCol, cardIds: startCardIds };
+          return {
+            ...prev,
+            columns: { ...prev.columns, [newColumn.id]: newColumn },
+          };
+        }
 
-    const finishCardIds = Array.from(finishCol.cardIds);
-    finishCardIds.splice(destination.index, 0, draggableId);
-    const newFinish = { ...finishCol, cardIds: finishCardIds };
-    
-    // Update card's columnId property
-    const updatedCard = { ...data.cards[draggableId], columnId: finishCol.id };
+        // Moving from one column to another
+        const startCardIds = Array.from(startCol.cardIds);
+        startCardIds.splice(source.index, 1);
+        const newStart = { ...startCol, cardIds: startCardIds };
 
-    setData((prev) => ({
-      ...prev,
-      columns: {
-        ...prev.columns,
-        [newStart.id]: newStart,
-        [newFinish.id]: newFinish,
-      },
-      cards: {
-        ...prev.cards,
-        [draggableId]: updatedCard
-      }
-    }));
-  }, [data]);
+        const finishCardIds = Array.from(finishCol.cardIds);
+        finishCardIds.splice(destination.index, 0, draggableId);
+        const newFinish = { ...finishCol, cardIds: finishCardIds };
+        
+        // Update card's columnId property
+        const updatedCard = { ...prev.cards[draggableId], columnId: finishCol.id };
+
+        return {
+          ...prev,
+          columns: {
+            ...prev.columns,
+            [newStart.id]: newStart,
+            [newFinish.id]: newFinish,
+          },
+          cards: {
+            ...prev.cards,
+            [draggableId]: updatedCard
+          }
+        };
+    });
+  }, []);
 
   return {
     data,
@@ -188,5 +225,8 @@ export const useBoardData = () => {
     updateCard,
     deleteCard,
     moveCard,
+    updateSettings,
+    addUser,
+    deleteUser
   };
 };

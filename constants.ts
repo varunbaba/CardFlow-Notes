@@ -1,7 +1,16 @@
-import { BoardData } from './types';
-import { v4 as uuidv4 } from 'uuid';
+import { BoardData, User } from './types';
+
+const INITIAL_USERS: User[] = [
+  { id: 'user-admin', name: 'Admin User', role: 'admin', color: 'bg-indigo-500' },
+  { id: 'user-guest', name: 'Guest User', role: 'user', color: 'bg-emerald-500' },
+];
 
 export const INITIAL_DATA: BoardData = {
+  users: INITIAL_USERS,
+  settings: {
+    enableGlobalUnlock: true,
+    enableListUnlock: true,
+  },
   cards: {
     'card-1': {
       id: 'card-1',
@@ -10,6 +19,7 @@ export const INITIAL_DATA: BoardData = {
       columnId: 'col-1',
       color: 'bg-white dark:bg-gray-800',
       createdAt: Date.now(),
+      ownerId: 'user-admin'
     },
     'card-2': {
       id: 'card-2',
@@ -18,6 +28,7 @@ export const INITIAL_DATA: BoardData = {
       columnId: 'col-1',
       color: 'bg-purple-50 dark:bg-purple-900/20 border-purple-200 dark:border-purple-800',
       createdAt: Date.now() - 100000,
+      ownerId: 'user-admin'
     },
     'card-3': {
       id: 'card-3',
@@ -26,6 +37,7 @@ export const INITIAL_DATA: BoardData = {
       columnId: 'col-3',
       color: 'bg-yellow-50 dark:bg-yellow-900/20 border-yellow-200 dark:border-yellow-800',
       createdAt: Date.now() - 200000,
+      ownerId: 'user-guest'
     },
     'card-4': {
       id: 'card-4',
@@ -35,6 +47,7 @@ export const INITIAL_DATA: BoardData = {
       color: 'bg-red-50 dark:bg-red-900/20 border-red-200 dark:border-red-800',
       createdAt: Date.now(),
       dueDate: Date.now() + 86400000 * 2,
+      ownerId: 'user-admin'
     },
   },
   columns: {
